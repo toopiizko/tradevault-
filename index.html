@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TradeVault - Trading & Finance Journal</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<style>
+* { scrollbar-width: thin; scrollbar-color: #334155 transparent; }
+*::-webkit-scrollbar { width: 6px; }
+*::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+@keyframes fadeIn { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+.animate-fade-in { animation: fadeIn 0.3s ease-out forwards; }
+.sidebar-link { transition: all 0.2s ease; }
+.sidebar-link:hover, .sidebar-link.active { background: rgba(20,184,166,0.1); color: #2dd4bf; border-right: 2px solid #2dd4bf; }
+.card-hover { transition: all 0.2s ease; }
+.card-hover:hover { transform: translateY(-2px); box-shadow: 0 8px 25px rgba(0,0,0,0.3); }
+.modal-overlay { background: rgba(0,0,0,0.6); backdrop-filter: blur(4px); }
+.badge { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 9999px; font-size: 0.75rem; font-weight: 500; }
+input, select, textarea { background: #1e293b !important; border: 1px solid #334155 !important; color: #e2e8f0 !important; }
+input:focus, select:focus, textarea:focus { border-color: #2dd4bf !important; outline: none; box-shadow: 0 0 0 2px rgba(20,184,166,0.2) !important; }
+@media (max-width: 768px) { .sidebar-desktop { display: none !important; } .main-content { margin-left: 0 !important; } .mobile-bottom { display: flex !important; } }
+@media (min-width: 769px) { .mobile-bottom { display: none !important; } }
+.news-high { border-left: 3px solid #ef4444; }
+.news-med { border-left: 3px solid #f59e0b; }
+.news-low { border-left: 3px solid #64748b; }
+</style>
+</head>
+<body class="bg-dark-950 text-dark-200 font-sans min-h-screen">
+<div id="loadingOverlay" class="fixed inset-0 z-[100] bg-dark-950 flex items-center justify-center">
+  <div class="text-center"><svg class="animate-spin h-10 w-10 text-brand-500 mx-auto mb-3" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg><p id="loadingText" class="text-dark-400 text-sm">กำลังโหลด...</p></div>
+</div>
+
+<div id="mainApp" class="hidden">
+  <aside id="sidebar" class="sidebar-desktop fixed left-0 top-0 h-full w-64 bg-gray-900 border-r border-gray-800 z-50">
+    <div class="p-5 border-b border-gray-800">
+      <div class="flex items-center gap-3"><div class="w-9 h-9 rounded-xl bg-brand-500/10 flex items-center justify-center"><svg class="w-5 h-5 text-brand-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg></div><div><h1 class="text-lg font-bold text-white">TradeVault</h1><p class="text-xs text-gray-500">Trading & Finance</p></div></div>
+    </div>
+    <nav class="py-4 space-y-1 overflow-y-auto" style="max-height:calc(100vh - 140px)">
+      <p class="px-5 pt-2 pb-1 text-xs font-semibold text-gray-500 uppercase tracking-wider">เทรด</p>
+      <a href="#" onclick="navigateTo('dashboard')" class="sidebar-link active flex items-center gap-3 px-5 py-3 text-gray-300 text-sm" data-nav="dashboard">📊 แดชบอร์ด</a>
+      <a href="#" onclick="navigateTo('trades')" class="sidebar-link flex items-center gap-3 px-5 py-3 text-gray-300 text-sm" data-nav="trades">📝 บันทึกเทรด</a>
+      <a href="#" onclick="navigateTo('history')" class="sidebar-link flex items-center gap-3 px-5 py-3 text-gray-300 text-sm" data-nav="history">🕒 ประวัติเทรด</a>
+      <a href="#" onclick="navigateTo('analytics')" class="sidebar-link flex items-center gap-3 px-5 py-3 text-gray-300 text-sm" data-nav="analytics">📈 วิเคราะห์ผล</a>
+      <p class="px-5 pt-4 pb-1 text-xs font-semibold text-gray-500 uppercase tracking-wider">การเงิน</p>
+      <a href="#" onclick="navigateTo('expenses')" class="sidebar-link flex items-center gap-3 px-5 py-3 text-gray-300 text-sm" data-nav="expenses">💰 รายรับ-รายจ่าย</a>
+      <a href="#" onclick="navigateTo('expense-dash')" class="sidebar-link flex items-center gap-3 px-5 py-3 text-gray-300 text-sm" data-nav="expense-dash">📉 สรุปการใช้จ่าย</a>
+      <p class="px-5 pt-4 pb-1 text-xs font-semibold text-gray-500 uppercase tracking-wider">อื่นๆ</p>
+      <a href="#" onclick="navigateTo('news')" class="sidebar-link flex items-center gap-3 px-5 py-3 text-gray-300 text-sm" data-nav="news">🌍 ข่าวเศรษฐกิจ</a>
+      <a href="#" onclick="navigateTo('settings')" class="sidebar-link flex items-center gap-3 px-5 py-3 text-gray-300 text-sm" data-nav="settings">⚙️ ตั้งค่า</a>
+    </nav>
+  </aside>
+
+  <main class="main-content md:ml-64 pb-20 md:pb-0">
+    <header class="sticky top-0 z-40 bg-gray-950/80 backdrop-blur-xl border-b border-gray-800">
+      <div class="flex items-center justify-between px-4 md:px-6 py-3">
+        <div class="flex items-center gap-4"><button onclick="toggleSidebar()" class="md:hidden text-gray-400 hover:text-white cursor-pointer">☰</button><h2 id="pageTitle" class="text-lg font-semibold text-white">แดชบอร์ด</h2></div>
+        <div class="flex gap-2">
+          <button onclick="openTradeModal()" class="bg-brand-600 hover:bg-brand-500 text-white px-3 py-2 rounded-xl text-sm font-medium transition-all flex items-center gap-1 cursor-pointer hidden md:flex">➕ บันทึกเทรด</button>
+          <button onclick="openExpenseModal()" class="bg-indigo-600 hover:bg-indigo-500 text-white px-3 py-2 rounded-xl text-sm font-medium transition-all flex items-center gap-1 cursor-pointer hidden md:flex">💰 บันทึกรายรับจ่าย</button>
+        </div>
+      </div>
+    </header>
+    <div class="p-4 md:p-6">
+      <div id="page-dashboard" class="page-content animate-fade-in">
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4 mb-6">
+          <div class="card-hover bg-gray-900 border border-gray-800 rounded-xl p-4"><span class="text-xs text-gray-400">กำไร/ขาดทุน</span><p class="text-xl md:text-2xl font-bold text-white mt-1" id="stat-pnl">$0</p></div>
+          <div class="card-hover bg-gray-900 border border-gray-800 rounded-xl p-4"><span class="text-xs text-gray-400">อัตราชนะ</span><p class="text-xl md:text-2xl font-bold text-emerald-400 mt-1" id="stat-winrate">0%</p></div>
+          <div class="card-hover bg-gray-900 border border-gray-800 rounded-xl p-4"><span class="text-xs text-gray-400">ยอดใช้จ่ายเดือนนี้</span><p class="text-xl md:text-2xl font-bold text-rose-400 mt-1" id="stat-expense">$0</p></div>
+          <div class="card-hover bg-gray-900 border border-gray-800 rounded-xl p-4"><span class="text-xs text-gray-400">เทรดทั้งหมด</span><p class="text-xl md:text-2xl font-bold text-amber-400 mt-1" id="stat-trades">0</p></div>
+        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6 mb-6">
+          <div class="bg-gray-900 border border-gray-800 rounded-xl p-4 md:p-6"><h3 class="text-base font-semibold text-white mb-4">เส้นทุน</h3><div class="h-64"><canvas id="equityChart"></canvas></div></div>
+          <div class="bg-gray-900 border border-gray-800 rounded-xl p-4 md:p-6"><h3 class="text-base font-semibold text-white mb-4">เทรดล่าสุด</h3><div class="space-y-3" id="recentTrades"></div></div>
+        </div>
+      </div>
+      <div id="page-trades" class="page-content hidden animate-fade-in"><div class="max-w-3xl mx-auto"><div class="bg-gray-900 border border-gray-800 rounded-xl p-4 md:p-6"><h3 class="text-lg font-semibold text-white mb-6">📝 บันทึกการเทรดใหม่</h3>
+        <form id="tradeForm" onsubmit="saveTrade(event)" class="space-y-4">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div><label class="block text-sm font-medium text-gray-400 mb-1">วันที่</label><input id="tradeDate" type="date" class="w-full px-4 py-3 rounded-xl text-sm" required></div>
+            <div><label class="block text-sm font-medium text-gray-400 mb-1">เวลา</label><input id="tradeTime" type="time" class="w-full px-4 py-3 rounded-xl text-sm" required></div>
+            <div><label class="block text-sm font-medium text-gray-400 mb-1">สินทรัพย์</label><select id="tradeAsset" class="w-full px-4 py-3 rounded-xl text-sm" required><option value="">เลือกสินทรัพย์</option><option>EUR/USD</option><option>GBP/USD</option><option>USD/JPY</option><option>BTC/USD</option><option>ETH/USD</option><option>SPY</option><option>GOLD</option></select></div>
+            <div><label class="block text-sm font-medium text-gray-400 mb-1">ทิศทาง</label><select id="tradeDirection" class="w-full px-4 py-3 rounded-xl text-sm" required><option value="Long">Long</option><option value="Short">Short</option></select></div>
+            <div><label class="block text-sm font-medium text-gray-400 mb-1">จำนวน</label><input id="tradeQty" type="number" step="0.01" class="w-full px-4 py-3 rounded-xl text-sm" required></div>
+            <div><label class="block text-sm font-medium text-gray-400 mb-1">ราคาเข้า</label><input id="tradeEntry" type="number" step="0.0001" class="w-full px-4 py-3 rounded-xl text-sm" required></div>
+            <div><label class="block text-sm font-medium text-gray-400 mb-1">ราคาออก</label><input id="tradeExit" type="number" step="0.0001" class="w-full px-4 py-3 rounded-xl text-sm" required></div>
+            <div><label class="block text-sm font-medium text-gray-400 mb-1">กำไร/ขาดทุน ($)</label><input id="tradePnl" type="number" step="0.01" class="w-full px-4 py-3 rounded-xl text-sm" required></div>
+            <div><label class="block text-sm font-medium text-gray-400 mb-1">กลยุทธ์</label><select id="tradeStrategy" class="w-full px-4 py-3 rounded-xl text-sm"><option>-</option><option value="Breakout">Breakout</option><option value="Pullback">Pullback</option><option value="Trend">Trend</option><option value="Scalp">Scalp</option></select></div>
+            <div><label class="block text-sm font-medium text-gray-400 mb-1">R:R</label><input id="tradeRR" type="number" step="0.1" class="w-full px-4 py-3 rounded-xl text-sm"></div>
+          </div>
+          <div><label class="block text-sm font-medium text-gray-400 mb-1">เหตุผล</label><textarea id="tradeReason" rows="2" class="w-full px-4 py-3 rounded-xl text-sm"></textarea></div>
+          <div class="flex gap-3"><button type="submit" class="flex-1 py-3 bg-brand-600 hover:bg-brand-500 text-white rounded-xl font-medium cursor-pointer">💾 บันทึก</button><button type="button" onclick="document.getElementById('tradeForm').reset()" class="px-6 py-3 bg-gray-800 text-gray-300 rounded-xl cursor-pointer">ล้าง</button></div>
+        </form>
+      </div></div></div>
+      <div id="page-history" class="page-content hidden animate-fade-in"><div class="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden"><div class="overflow-x-auto"><table class="w-full text-sm"><thead class="bg-gray-800/50"><tr><th class="px-4 py-3 text-left text-xs text-gray-400">วันที่</th><th class="px-4 py-3 text-left text-xs text-gray-400">สินทรัพย์</th><th class="px-4 py-3 text-left text-xs text-gray-400">Dir</th><th class="px-4 py-3 text-right text-xs text-gray-400">เข้า</th><th class="px-4 py-3 text-right text-xs text-gray-400">ออก</th><th class="px-4 py-3 text-right text-xs text-gray-400">P/L</th><th class="px-4 py-3 text-center text-xs text-gray-400">ลบ</th></tr></thead><tbody id="tradesTableBody"></tbody></table></div><div id="noTradesMsg" class="hidden py-12 text-center text-gray-500">ยังไม่มีข้อมูล</div></div></div>
+      <div id="page-analytics" class="page-content hidden animate-fade-in"><div class="grid grid-cols-2 gap-4 mb-4"><div class="bg-gray-900 border border-gray-800 rounded-xl p-4"><p class="text-xs text-gray-400">กำไรสุทธิ</p><p class="text-2xl font-bold text-emerald-400" id="analytics-pnl">$0</p></div><div class="bg-gray-900 border border-gray-800 rounded-xl p-4"><p class="text-xs text-gray-400">เทรดทั้งหมด</p><p class="text-2xl font-bold text-white" id="analytics-count">0</p></div></div><div class="bg-gray-900 border border-gray-800 rounded-xl p-4 md:p-6"><h3 class="text-sm font-semibold text-white mb-3">P/L รายวัน</h3><div class="h-64"><canvas id="dailyPnlChart"></canvas></div></div></div>
+      <div id="page-expenses" class="page-content hidden animate-fade-in"><div class="flex items-center justify-between mb-4"><h3 class="text-lg font-semibold text-white">💰 รายรับ-รายจ่าย</h3><button onclick="openExpenseModal()" class="bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2 rounded-xl text-sm font-medium cursor-pointer">➕ บันทึกรายการ</button></div><div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4" id="walletBalances"></div><div class="flex gap-2 mb-4 flex-wrap"><select id="expFilterType" onchange="renderExpenses()" class="px-3 py-2 rounded-lg text-sm bg-gray-800 border border-gray-700"><option value="">ทั้งหมด</option><option value="income">รายรับ</option><option value="expense">รายจ่าย</option></select><select id="expFilterCat" onchange="renderExpenses()" class="px-3 py-2 rounded-lg text-sm bg-gray-800 border border-gray-700"><option value="">ทุกหมวดหมู่</option></select><select id="expFilterWallet" onchange="renderExpenses()" class="px-3 py-2 rounded-lg text-sm bg-gray-800 border border-gray-700"><option value="">ทุก Wallet</option></select></div><div class="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden"><div class="overflow-x-auto"><table class="w-full text-sm"><thead class="bg-gray-800/50"><tr><th class="px-4 py-3 text-left text-xs text-gray-400">วันที่</th><th class="px-4 py-3 text-left text-xs text-gray-400">ประเภท</th><th class="px-4 py-3 text-left text-xs text-gray-400">หมวดหมู่</th><th class="px-4 py-3 text-left text-xs text-gray-400">Wallet</th><th class="px-4 py-3 text-right text-xs text-gray-400">จำนวน</th><th class="px-4 py-3 text-center text-xs text-gray-400">ลบ</th></tr></thead><tbody id="expensesTableBody"></tbody></table></div></div></div>
+      <div id="page-expense-dash" class="page-content hidden animate-fade-in"><div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6"><div class="card-hover bg-gray-900 border border-gray-800 rounded-xl p-4"><span class="text-xs text-gray-400">รายรับรวม</span><p class="text-2xl font-bold text-emerald-400 mt-1" id="dash-income">$0</p></div><div class="card-hover bg-gray-900 border border-gray-800 rounded-xl p-4"><span class="text-xs text-gray-400">รายจ่ายรวม</span><p class="text-2xl font-bold text-rose-400 mt-1" id="dash-expense">$0</p></div><div class="card-hover bg-gray-900 border border-gray-800 rounded-xl p-4"><span class="text-xs text-gray-400">คงเหลือสุทธิ</span><p class="text-2xl font-bold text-white mt-1" id="dash-balance">$0</p></div></div><div class="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6 mb-6"><div class="bg-gray-900 border border-gray-800 rounded-xl p-4 md:p-6"><h3 class="text-base font-semibold text-white mb-4">สัดส่วนรายจ่ายตามหมวดหมู่</h3><div class="h-64 flex items-center justify-center"><canvas id="expensePieChart"></canvas></div></div><div class="bg-gray-900 border border-gray-800 rounded-xl p-4 md:p-6"><h3 class="text-base font-semibold text-white mb-4">รายรับ vs รายจ่าย (รายเดือน)</h3><div class="h-64"><canvas id="expenseBarChart"></canvas></div></div></div><div class="bg-gray-900 border border-gray-800 rounded-xl p-4 md:p-6"><h3 class="text-base font-semibold text-white mb-4">💳 สรุปตาม Wallet</h3><div id="walletSummary" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div></div></div>
+      <div id="page-news" class="page-content hidden animate-fade-in"><div class="flex items-center justify-between mb-4"><h3 class="text-lg font-semibold text-white">🌍 ปฏิทินเศรษฐกิจ</h3><span class="text-xs text-gray-500" id="newsDate"></span></div><div class="flex gap-2 mb-4 flex-wrap"><button onclick="filterNews('all')" class="px-3 py-1.5 rounded-lg text-sm bg-gray-800 hover:bg-gray-700 text-white cursor-pointer">ทั้งหมด</button><button onclick="filterNews('high')" class="px-3 py-1.5 rounded-lg text-sm bg-gray-800 hover:bg-red-500/20 text-red-400 cursor-pointer">🔴 สำคัญสูง</button><button onclick="filterNews('med')" class="px-3 py-1.5 rounded-lg text-sm bg-gray-800 hover:bg-amber-500/20 text-amber-400 cursor-pointer">🟡 ปานกลาง</button><button onclick="filterNews('low')" class="px-3 py-1.5 rounded-lg text-sm bg-gray-800 hover:bg-gray-600 text-gray-400 cursor-pointer">⚪ ต่ำ</button></div><div class="space-y-3" id="newsList"></div></div>
+      <div id="page-settings" class="page-content hidden animate-fade-in"><div class="bg-gray-900 border border-gray-800 rounded-xl p-4 md:p-6"><h3 class="text-base font-semibold text-white mb-4">⚙️ ตั้งค่า</h3><div class="space-y-3"><button onclick="backupAllData()" class="w-full bg-gray-800 hover:bg-gray-700 text-white px-4 py-3 rounded-xl text-sm cursor-pointer text-left">📥 สำรองข้อมูลทั้งหมด</button><button onclick="clearAllData()" class="w-full bg-rose-900/30 hover:bg-rose-900/50 text-rose-400 px-4 py-3 rounded-xl text-sm cursor-pointer text-left">🗑️ ล้างข้อมูลทั้งหมด</button><p class="text-xs text-gray-500 mt-2">ข้อมูลทั้งหมดถูกเก็บใน Supabase Cloud</p></div></div></div>
+    </div>
+  </main>
+  <nav class="mobile-bottom fixed bottom-0 left-0 right-0 bg-gray-900 border-t border-gray-800 z-50 items-center justify-around py-2 px-1">
+    <a href="#" onclick="navigateTo('dashboard')" class="flex flex-col items-center text-brand-400 text-[10px]">📊</a>
+    <a href="#" onclick="navigateTo('trades')" class="flex flex-col items-center text-gray-500 text-[10px]">📝</a>
+    <a href="#" onclick="openTradeModal()" class="flex flex-col items-center -mt-5"><div class="w-11 h-11 bg-brand-600 rounded-full flex items-center justify-center shadow-lg cursor-pointer text-white text-lg">+</div></a>
+    <a href="#" onclick="navigateTo('expenses')" class="flex flex-col items-center text-gray-500 text-[10px]">💰</a>
+    <a href="#" onclick="navigateTo('news')" class="flex flex-col items-center text-gray-500 text-[10px]">🌍</a>
+  </nav>
+</div>
+
+<div id="tradeModal" class="fixed inset-0 z-[60] hidden"><div class="modal-overlay absolute inset-0" onclick="closeTradeModal()"></div><div class="absolute inset-0 flex items-center justify-center p-4"><div class="bg-gray-900 border border-gray-800 rounded-2xl w-full max-w-sm shadow-2xl animate-fade-in"><div class="p-5 border-b border-gray-800 flex justify-between"><h3 class="text-lg font-semibold text-white">รายละเอียดเทรด</h3><button onclick="closeTradeModal()" class="text-gray-400 cursor-pointer">✖</button></div><div id="tradeModalContent" class="p-5"></div></div></div></div>
+<div id="expenseModal" class="fixed inset-0 z-[60] hidden"><div class="modal-overlay absolute inset-0" onclick="closeExpenseModal()"></div><div class="absolute inset-0 flex items-center justify-center p-4"><div class="bg-gray-900 border border-gray-800 rounded-2xl w-full max-w-md shadow-2xl animate-fade-in max-h-[90vh] overflow-y-auto"><div class="p-5 border-b border-gray-800 flex justify-between"><h3 class="text-lg font-semibold text-white">💰 บันทึกรายรับ-รายจ่าย</h3><button onclick="closeExpenseModal()" class="text-gray-400 cursor-pointer">✖</button></div><div class="p-5"><form id="expenseForm" onsubmit="saveExpense(event)" class="space-y-4"><div class="flex gap-2 mb-2"><button type="button" onclick="setExpType('expense')" id="btnExpType" class="flex-1 py-2 rounded-lg text-sm font-medium bg-rose-600 text-white cursor-pointer">รายจ่าย</button><button type="button" onclick="setExpType('income')" id="btnIncType" class="flex-1 py-2 rounded-lg text-sm font-medium bg-gray-800 text-gray-400 cursor-pointer">รายรับ</button><input type="hidden" id="expType" value="expense"></div><div class="grid grid-cols-2 gap-3"><div><label class="block text-xs text-gray-400 mb-1">วันที่</label><input id="expDate" type="date" class="w-full px-3 py-2 rounded-lg text-sm" required></div><div><label class="block text-xs text-gray-400 mb-1">จำนวนเงิน</label><input id="expAmount" type="number" step="0.01" placeholder="0.00" class="w-full px-3 py-2 rounded-lg text-sm" required></div></div><div class="grid grid-cols-2 gap-3"><div><label class="block text-xs text-gray-400 mb-1">Wallet</label><select id="expWallet" class="w-full px-3 py-2 rounded-lg text-sm" required><option value="Cash">💵 เงินสด</option><option value="Bank">🏦 บัญชีธนาคาร</option><option value="Credit Card">💳 บัตรเครดิต</option><option value="E-Wallet">📱 E-Wallet</option><option value="Trading">📊 บัญชีเทรด</option></select></div><div><label class="block text-xs text-gray-400 mb-1">หมวดหมู่</label><select id="expCategory" class="w-full px-3 py-2 rounded-lg text-sm" required></select></div></div><div><label class="block text-xs text-gray-400 mb-1">รายละเอียด</label><input id="expDesc" type="text" placeholder="เช่น ค่าอาหาร, เงินเดือน" class="w-full px-3 py-2 rounded-lg text-sm"></div><button type="submit" class="w-full py-3 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl font-medium cursor-pointer">💾 บันทึกรายการ</button></form></div></div></div></div>
+<div id="toast" class="fixed top-4 right-4 z-[70] hidden"><div class="bg-gray-800 border border-gray-700 rounded-xl px-4 py-3 shadow-2xl flex items-center gap-2 animate-fade-in"><span id="toastIcon">✅</span><p id="toastMsg" class="text-sm text-white"></p></div></div>
+
+<script>
+  const DB_USER = 'main_user_001';
+  const SUPABASE_URL = 'https://tazplvwlxtyqacndnwrg.supabase.co';
+  const SUPABASE_ANON_KEY = 'sb_publishable_jsQ6vSWZ3A-5_v5R8bykWg_oAg7hYHJ';
+  
+  let db;
+  try { db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY); } catch(e) { console.error('Supabase init failed:', e); }
+
+  let trades = [], expenses = [];
+  let charts = {};
+  let currentPage = 'dashboard';
+  let currentNewsFilter = 'all';
+
+  const expCategories = {
+    expense: [{id:'food',name:'🍜 อาหาร'},{id:'transport',name:'🚗 การเดินทาง'},{id:'shopping',name:'🛍️ ช้อปปิ้ง'},{id:'bills',name:'💡 ค่าใช้จ่ายประจำ'},{id:'entertainment',name:'🎮 บันเทิง'},{id:'health',name:'💊 สุขภาพ'},{id:'other_exp',name:'📦 อื่นๆ'}],
+    income: [{id:'salary',name:'💼 เงินเดือน'},{id:'freelance',name:'💻 ฟรีแลนซ์'},{id:'investment',name:'📈 การลงทุน'},{id:'other_inc',name:'📦 อื่นๆ'}]
+  };
+
+  function generateNews() {
+    const today = new Date();
+    return [
+      {date: new Date(today.getFullYear(), today.getMonth(), today.getDate()+1), title:'Non-Farm Payrolls (NFP)', country:'🇺🇸 สหรัฐ', impact:'high', forecast:'180K', previous:'175K', actual:'-', desc:'การจ้างงานนอกภาคเกษตร'},
+      {date: new Date(today.getFullYear(), today.getMonth(), today.getDate()+2), title:'CPI (ดัชนีราคาผู้บริโภค)', country:'🇺🇸 สหรัฐ', impact:'high', forecast:'3.2%', previous:'3.4%', actual:'-', desc:'วัดอัตราเงินเฟ้อ'},
+      {date: new Date(today.getFullYear(), today.getMonth(), today.getDate()+4), title:'BOJ Interest Rate Decision', country:'🇯🇵 ญี่ปุ่น', impact:'high', forecast:'0.50%', previous:'0.25%', actual:'-', desc:'ดอกเบี้ย BOJ'},
+      {date: new Date(today.getFullYear(), today.getMonth(), today.getDate()+3), title:'GDP Growth Rate', country:'🇪🇺 ยุโรป', impact:'med', forecast:'0.3%', previous:'0.2%', actual:'-', desc:'GDP ยูโรโซน'},
+      {date: new Date(today.getFullYear(), today.getMonth(), today.getDate()+5), title:'Retail Sales', country:'🇬🇧 อังกฤษ', impact:'med', forecast:'0.4%', previous:'0.3%', actual:'-', desc:'ยอดขายปลีก'},
+      {date: new Date(today.getFullYear(), today.getMonth(), today.getDate()+6), title:'PMI Manufacturing', country:'🇩🇪 เยอรมัน', impact:'low', forecast:'47.5', previous:'47.2', actual:'-', desc:'ดัชนีผู้จัดการฝ่ายจัดซื้อ'}
+    ].map((e,i) => ({...e, id: i+1, dateStr: e.date.toLocaleDateString('th-TH', {weekday:'short', day:'numeric', month:'short'}), time: `${8+i*2}:00`}));
+  }
+  let newsData = generateNews();
+
+  function navigateTo(page) {
+    currentPage = page;
+    document.querySelectorAll('.page-content').forEach(el => el.classList.add('hidden'));
+    const t = document.getElementById('page-' + page); if (t) t.classList.remove('hidden');
+    document.querySelectorAll('.sidebar-link').forEach(el => { el.classList.remove('active'); if (el.dataset.nav === page) el.classList.add('active'); });
+    const titles = {dashboard:'แดชบอร์ด',trades:'บันทึกเทรด',history:'ประวัติเทรด',analytics:'วิเคราะห์ผล',expenses:'รายรับ-รายจ่าย','expense-dash':'สรุปการใช้จ่าย',news:'ข่าวเศรษฐกิจ',settings:'ตั้งค่า'};
+    document.getElementById('pageTitle').textContent = titles[page] || '';
+    if (page === 'dashboard') renderDashboard();
+    else if (page === 'history') renderHistory();
+    else if (page === 'analytics') renderAnalytics();
+    else if (page === 'expenses') renderExpenses();
+    else if (page === 'expense-dash') renderExpenseDashboard();
+    else if (page === 'news') renderNews();
+  }
+
+  async function loadAllData() {
+    showLoading('กำลังโหลดข้อมูล...');
+    try {
+      const [tRes, eRes] = await Promise.all([
+        db.from('trades').select('*').eq('user_id', DB_USER).order('created_at', {ascending:false}),
+        db.from('expenses').select('*').eq('user_id', DB_USER).order('date', {ascending:false})
+      ]);
+      trades = tRes.data || [];
+      expenses = eRes.data || [];
+    } catch(e) { console.warn('โหลดข้อมูลไม่สำเร็จ ใช้ข้อมูลว่างแทน:', e); trades = []; expenses = []; }
+    hideLoading();
+    navigateTo('dashboard');
+  }
+
+  async function saveTrade(e) {
+    e.preventDefault(); if(!db) return showToast('เชื่อมต่อฐานข้อมูลไม่ได้', '❌');
+    showLoading('กำลังบันทึก...');
+    const trade = { user_id: DB_USER, date: document.getElementById('tradeDate').value, time: document.getElementById('tradeTime').value, asset: document.getElementById('tradeAsset').value, direction: document.getElementById('tradeDirection').value, qty: parseFloat(document.getElementById('tradeQty').value), entry: parseFloat(document.getElementById('tradeEntry').value), exit: parseFloat(document.getElementById('tradeExit').value), pnl: parseFloat(document.getElementById('tradePnl').value), strategy: document.getElementById('tradeStrategy').value, rr: document.getElementById('tradeRR').value, reason: document.getElementById('tradeReason').value };
+    const { error } = await db.from('trades').insert([trade]);
+    hideLoading();
+    if (error) { showToast('บันทึกไม่สำเร็จ: '+error.message, '❌'); return; }
+    showToast('บันทึกเทรดสำเร็จ!', '✅');
+    document.getElementById('tradeForm').reset();
+    await loadAllData();
+  }
+
+  async function deleteTrade(id) {
+    if (!confirm('ลบรายการนี้?')) return;
+    const { error } = await db.from('trades').delete().eq('id', id).eq('user_id', DB_USER);
+    if (error) { showToast('ลบไม่สำเร็จ', '❌'); return; }
+    showToast('ลบแล้ว', '🗑️');
+    await loadAllData();
+  }
+
+  function openTradeModal() { navigateTo('trades'); const d=new Date(); document.getElementById('tradeDate').value=d.toISOString().split('T')[0]; document.getElementById('tradeTime').value=d.toTimeString().slice(0,5); }
+  function closeTradeModal() { document.getElementById('tradeModal').classList.add('hidden'); }
+  function showTradeDetail(id) {
+    const t = trades.find(x=>x.id===id); if (!t) return;
+    document.getElementById('tradeModalContent').innerHTML = `<div class="space-y-3"><div class="flex justify-between"><div><p class="text-lg font-bold text-white">${t.asset}</p><p class="text-sm text-gray-400">${t.date} • ${t.direction}</p></div><span class="text-2xl font-bold ${t.pnl>=0?'text-emerald-400':'text-rose-400'}">${t.pnl>=0?'+':''}$${t.pnl.toFixed(2)}</span></div><div class="grid grid-cols-2 gap-2 text-sm"><div class="bg-gray-800/50 p-2 rounded"><p class="text-gray-400 text-xs">เข้า</p>${t.entry}</div><div class="bg-gray-800/50 p-2 rounded"><p class="text-gray-400 text-xs">ออก</p>${t.exit}</div></div>${t.reason?`<div class="bg-gray-800/50 p-2 rounded text-sm"><p class="text-gray-400 text-xs">เหตุผล</p>${t.reason}</div>`:''}<button onclick="deleteTrade(${t.id})" class="w-full py-2 bg-rose-600/20 text-rose-400 rounded-lg cursor-pointer mt-2">🗑️ ลบ</button></div>`;
+    document.getElementById('tradeModal').classList.remove('hidden');
+  }
+
+  function setExpType(type) {
+    document.getElementById('expType').value = type;
+    document.getElementById('btnExpType').className = type==='expense' ? 'flex-1 py-2 rounded-lg text-sm font-medium bg-rose-600 text-white cursor-pointer' : 'flex-1 py-2 rounded-lg text-sm font-medium bg-gray-800 text-gray-400 cursor-pointer';
+    document.getElementById('btnIncType').className = type==='income' ? 'flex-1 py-2 rounded-lg text-sm font-medium bg-emerald-600 text-white cursor-pointer' : 'flex-1 py-2 rounded-lg text-sm font-medium bg-gray-800 text-gray-400 cursor-pointer';
+    document.getElementById('expCategory').innerHTML = expCategories[type].map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+  }
+
+  function openExpenseModal() {
+    document.getElementById('expenseModal').classList.remove('hidden');
+    document.getElementById('expDate').value = new Date().toISOString().split('T')[0];
+    document.getElementById('expAmount').value = '';
+    document.getElementById('expDesc').value = '';
+    setExpType('expense');
+  }
+  function closeExpenseModal() { document.getElementById('expenseModal').classList.add('hidden'); }
+
+  async function saveExpense(e) {
+    e.preventDefault(); if(!db) return showToast('เชื่อมต่อฐานข้อมูลไม่ได้', '❌');
+    showLoading('กำลังบันทึก...');
+    const type = document.getElementById('expType').value;
+    const catObj = expCategories[type].find(c => c.id === document.getElementById('expCategory').value);
+    const exp = { user_id: DB_USER, date: document.getElementById('expDate').value, type, amount: parseFloat(document.getElementById('expAmount').value), category: catObj ? catObj.name : 'อื่นๆ', wallet: document.getElementById('expWallet').value, description: document.getElementById('expDesc').value };
+    const { error } = await db.from('expenses').insert([exp]);
+    hideLoading();
+    if (error) { showToast('บันทึกไม่สำเร็จ: '+error.message, '❌'); return; }
+    showToast('บันทึกสำเร็จ!', '✅');
+    closeExpenseModal();
+    await loadAllData();
+  }
+
+  async function deleteExpense(id) {
+    if (!confirm('ลบรายการนี้?')) return;
+    const { error } = await db.from('expenses').delete().eq('id', id).eq('user_id', DB_USER);
+    if (error) { showToast('ลบไม่สำเร็จ', '❌'); return; }
+    showToast('ลบแล้ว', '🗑️');
+    await loadAllData();
+  }
+
+  function renderExpenses() {
+    const cats = [...new Set(expenses.map(e => e.category))];
+    const wallets = [...new Set(expenses.map(e => e.wallet))];
+    document.getElementById('expFilterCat').innerHTML = '<option value="">ทุกหมวดหมู่</option>' + cats.map(c => `<option value="${c}">${c}</option>`).join('');
+    document.getElementById('expFilterWallet').innerHTML = '<option value="">ทุก Wallet</option>' + wallets.map(w => `<option value="${w}">${w}</option>`).join('');
+    let filtered = expenses.slice();
+    const typeF = document.getElementById('expFilterType').value;
+    const catF = document.getElementById('expFilterCat').value;
+    const walF = document.getElementById('expFilterWallet').value;
+    if (typeF) filtered = filtered.filter(e => e.type === typeF);
+    if (catF) filtered = filtered.filter(e => e.category === catF);
+    if (walF) filtered = filtered.filter(e => e.wallet === walF);
+
+    document.getElementById('walletBalances').innerHTML = ['Cash','Bank','Credit Card','E-Wallet','Trading'].map(w => {
+      const bal = expenses.filter(e=>e.wallet===w).reduce((s,e) => s + (e.type==='income'?e.amount:-e.amount), 0);
+      return `<div class="bg-gray-800/50 rounded-xl p-3 text-center"><p class="text-xs text-gray-400">${w}</p><p class="text-lg font-bold ${bal>=0?'text-emerald-400':'text-rose-400'}">$${bal.toFixed(0)}</p></div>`;
+    }).join('');
+
+    document.getElementById('expensesTableBody').innerHTML = filtered.map(e => `<tr class="hover:bg-gray-800/30"><td class="px-3 py-2 text-sm text-gray-300">${e.date}</td><td class="px-3 py-2"><span class="badge ${e.type==='income'?'bg-emerald-500/10 text-emerald-400':'bg-rose-500/10 text-rose-400'} text-xs">${e.type==='income'?'รายรับ':'รายจ่าย'}</span></td><td class="px-3 py-2 text-sm text-white">${e.category}</td><td class="px-3 py-2 text-sm text-gray-300">${e.wallet}</td><td class="px-3 py-2 text-right"><span class="text-sm font-semibold ${e.type==='income'?'text-emerald-400':'text-rose-400'}">${e.type==='income'?'+':'-'}$${e.amount.toFixed(2)}</span></td><td class="px-3 py-2 text-center"><button onclick="deleteExpense(${e.id})" class="text-gray-500 hover:text-rose-400 cursor-pointer">🗑️</button></td></tr>`).join('');
+  }
+
+  function renderExpenseDashboard() {
+    const totalInc = expenses.filter(e=>e.type==='income').reduce((s,e)=>s+e.amount,0);
+    const totalExp = expenses.filter(e=>e.type==='expense').reduce((s,e)=>s+e.amount,0);
+    document.getElementById('dash-income').textContent = '$'+totalInc.toFixed(2);
+    document.getElementById('dash-expense').textContent = '$'+totalExp.toFixed(2);
+    document.getElementById('dash-balance').textContent = '$'+(totalInc-totalExp).toFixed(2);
+
+    if (charts.expPie) charts.expPie.destroy();
+    const byCat = {}; expenses.filter(e=>e.type==='expense').forEach(e => byCat[e.category]=(byCat[e.category]||0)+e.amount);
+    const cLabels=Object.keys(byCat), cData=Object.values(byCat), cColors=['#ef4444','#f97316','#eab308','#8b5cf6','#ec4899','#14b8a6','#64748b'];
+    if(cLabels.length>0) charts.expPie = new Chart(document.getElementById('expensePieChart'),{type:'doughnut',{labels:cLabels,datasets:[{cData,backgroundColor:cColors.slice(0,cLabels.length),borderWidth:0}]},options:{responsive:true,maintainAspectRatio:false,cutout:'60%',plugins:{legend:{position:'bottom',labels:{color:'#94a3b8',padding:10,font:{size:11}}}}}});
+
+    if (charts.expBar) charts.expBar.destroy();
+    const byMonth = {}; expenses.forEach(e => { const m=e.date.substring(0,7); if(!byMonth[m])byMonth[m]={income:0,expense:0}; byMonth[m][e.type]+=e.amount; });
+    const months=Object.keys(byMonth).sort();
+    if(months.length>0) charts.expBar = new Chart(document.getElementById('expenseBarChart'),{type:'bar',{labels:months,datasets:[{label:'รายรับ',months.map(m=>byMonth[m].income),backgroundColor:'#10b981',borderRadius:4},{label:'รายจ่าย',months.map(m=>byMonth[m].expense),backgroundColor:'#ef4444',borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:'#94a3b8'}}},scales:{x:{grid:{display:false},ticks:{color:'#64748b'}},y:{grid:{color:'#1e293b'},ticks:{color:'#64748b'}}}}});
+
+    const wDef = {Cash:'💵 เงินสด',Bank:'🏦 ธนาคาร','Credit Card':'💳 บัตรเครดิต','E-Wallet':'📱 E-Wallet',Trading:'📊 บัญชีเทรด'};
+    document.getElementById('walletSummary').innerHTML = Object.entries(wDef).map(([k,v]) => {
+      const wExp = expenses.filter(e=>e.wallet===k && e.type==='expense').reduce((s,e)=>s+e.amount,0);
+      const wInc = expenses.filter(e=>e.wallet===k && e.type==='income').reduce((s,e)=>s+e.amount,0);
+      return `<div class="bg-gray-800/50 rounded-xl p-4"><p class="text-sm font-medium text-white mb-2">${v}</p><div class="flex justify-between text-xs mb-1"><span class="text-emerald-400">รายรับ</span><span class="text-emerald-400">+$${wInc.toFixed(0)}</span></div><div class="flex justify-between text-xs mb-1"><span class="text-rose-400">รายจ่าย</span><span class="text-rose-400">-$${wExp.toFixed(0)}</span></div><div class="flex justify-between text-sm font-bold mt-2 pt-2 border-t border-gray-700"><span class="text-gray-300">คงเหลือ</span><span class="${(wInc-wExp)>=0?'text-emerald-400':'text-rose-400'}">$${(wInc-wExp).toFixed(0)}</span></div></div>`;
+    }).join('');
+  }
+
+  function renderNews() {
+    document.getElementById('newsDate').textContent = 'อัปเดต: ' + new Date().toLocaleDateString('th-TH', {day:'numeric',month:'long',year:'numeric'});
+    const filtered = currentNewsFilter === 'all' ? newsData : newsData.filter(n => n.impact === currentNewsFilter);
+    document.getElementById('newsList').innerHTML = filtered.map(n => `
+      <div class="bg-gray-900 border border-gray-800 rounded-xl p-4 ${n.impact==='high'?'news-high':n.impact==='med'?'news-med':'news-low'}">
+        <div class="flex items-start justify-between mb-2"><div><p class="text-sm font-semibold text-white">${n.title}</p><p class="text-xs text-gray-400 mt-1">${n.country} • ${n.dateStr} เวลา ${n.time}</p></div><span class="badge ${n.impact==='high'?'bg-red-500/10 text-red-400':n.impact==='med'?'bg-amber-500/10 text-amber-400':'bg-gray-500/10 text-gray-400'}">${n.impact==='high'?'🔴 สูง':n.impact==='med'?'🟡 ปานกลาง':'⚪ ต่ำ'}</span></div>
+        <div class="grid grid-cols-3 gap-2 mt-3"><div class="bg-gray-800/50 rounded p-2 text-center"><p class="text-[10px] text-gray-500">Forecast</p><p class="text-xs text-white font-medium">${n.forecast}</p></div><div class="bg-gray-800/50 rounded p-2 text-center"><p class="text-[10px] text-gray-500">Previous</p><p class="text-xs text-white font-medium">${n.previous}</p></div><div class="bg-gray-800/50 rounded p-2 text-center"><p class="text-[10px] text-gray-500">Actual</p><p class="text-xs text-brand-400 font-medium">${n.actual}</p></div></div>
+        <p class="text-xs text-gray-500 mt-2">${n.desc}</p>
+      </div>`).join('');
+  }
+  function filterNews(f) { currentNewsFilter = f; renderNews(); }
+
+  function renderDashboard() {
+    const tpnl = trades.reduce((s,t)=>s+t.pnl,0);
+    const wins = trades.filter(t=>t.pnl>0);
+    const wr = trades.length ? (wins.length/trades.length*100) : 0;
+    const thisMonth = new Date().toISOString().slice(0,7);
+    const monthExp = expenses.filter(e=>e.date.startsWith(thisMonth) && e.type==='expense').reduce((s,e)=>s+e.amount,0);
+    const el = document.getElementById('stat-pnl');
+    el.textContent = '$'+tpnl.toFixed(0); el.className = 'text-xl md:text-2xl font-bold mt-1 '+(tpnl>=0?'text-emerald-400':'text-rose-400');
+    document.getElementById('stat-winrate').textContent = wr.toFixed(1)+'%';
+    document.getElementById('stat-expense').textContent = '$'+monthExp.toFixed(0);
+    document.getElementById('stat-trades').textContent = trades.length;
+    document.getElementById('recentTrades').innerHTML = trades.slice(0,5).map(t => `<div class="flex items-center justify-between p-3 bg-gray-800/50 rounded-xl cursor-pointer" onclick="showTradeDetail(${t.id})"><div class="flex items-center gap-2"><div class="w-8 h-8 rounded-lg ${t.pnl>=0?'bg-emerald-500/10 text-emerald-400':'bg-rose-500/10 text-rose-400'} flex items-center justify-center font-bold text-xs">${t.asset.substring(0,2)}</div><div><p class="text-sm text-white">${t.asset}</p><p class="text-xs text-gray-500">${t.date}</p></div></div><span class="text-sm font-semibold ${t.pnl>=0?'text-emerald-400':'text-rose-400'}">${t.pnl>=0?'+':''}$${t.pnl.toFixed(2)}</span></div>`).join('');
+    renderEquityChart();
+  }
+
+  function renderHistory() {
+    document.getElementById('tradesTableBody').innerHTML = trades.map(t => `<tr class="hover:bg-gray-800/30 cursor-pointer" onclick="showTradeDetail(${t.id})"><td class="px-3 py-2 text-sm text-gray-300">${t.date}</td><td class="px-3 py-2 text-sm text-white">${t.asset}</td><td class="px-3 py-2"><span class="badge ${t.direction==='Long'?'bg-emerald-500/10 text-emerald-400':'bg-rose-500/10 text-rose-400'} text-xs">${t.direction}</span></td><td class="px-3 py-2 text-sm text-right text-gray-300">${t.entry}</td><td class="px-3 py-2 text-sm text-right text-gray-300">${t.exit}</td><td class="px-3 py-2 text-right"><span class="text-sm font-semibold ${t.pnl>=0?'text-emerald-400':'text-rose-400'}">${t.pnl>=0?'+':''}$${t.pnl.toFixed(2)}</span></td><td class="px-3 py-2 text-center"><button onclick="event.stopPropagation();deleteTrade(${t.id})" class="text-gray-500 hover:text-rose-400 cursor-pointer">🗑️</button></td></tr>`).join('');
+    document.getElementById('noTradesMsg').classList.toggle('hidden', trades.length > 0);
+  }
+
+  function renderAnalytics() {
+    document.getElementById('analytics-pnl').textContent = '$'+trades.reduce((s,t)=>s+t.pnl,0).toFixed(2);
+    document.getElementById('analytics-count').textContent = trades.length;
+    renderDailyPnlChart();
+  }
+
+  function renderEquityChart() {
+    if (charts.equity) charts.equity.destroy();
+    const sorted=[...trades].sort((a,b)=>a.date.localeCompare(b.date)); let eq=10000; const l=[],d=[];
+    sorted.forEach(t=>{eq+=t.pnl;l.push(t.date);d.push(eq);});
+    if (l.length===0) { l.push('ไม่มีข้อมูล'); d.push(10000); }
+    charts.equity=new Chart(document.getElementById('equityChart'),{type:'line',{labels:l,datasets:[{d,borderColor:'#14b8a6',fill:true,backgroundColor:'rgba(20,184,166,0.1)',tension:0.4,pointRadius:0,borderWidth:2}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{color:'#1e293b'},ticks:{color:'#64748b',maxTicksLimit:6}},y:{grid:{color:'#1e293b'},ticks:{color:'#64748b'}}}}});
+  }
+
+  function renderDailyPnlChart() {
+    if (charts.dpnl) charts.dpnl.destroy();
+    const by={}; trades.forEach(t=>by[t.date]=(by[t.date]||0)+t.pnl);
+    const s=Object.entries(by).sort((a,b)=>a[0].localeCompare(b[0])),l=s.map(x=>x[0]),d=s.map(x=>x[1]);
+    if (l.length===0) { l.push('ไม่มีข้อมูล'); d.push(0); }
+    charts.dpnl=new Chart(document.getElementById('dailyPnlChart'),{type:'bar',{labels:l,datasets:[{d,backgroundColor:d.map(v=>v>=0?'#10b981':'#ef4444'),borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{display:false},ticks:{color:'#64748b',maxTicksLimit:8}},y:{grid:{color:'#1e293b'},ticks:{color:'#64748b'}}}}});
+  }
+
+  function showLoading(m){ document.getElementById('loadingText').textContent=m||'กำลังโหลด...'; document.getElementById('loadingOverlay').classList.remove('hidden'); }
+  function hideLoading(){ document.getElementById('loadingOverlay').classList.add('hidden'); }
+  function showToast(m,i='✅'){document.getElementById('toastMsg').textContent=m;document.getElementById('toastIcon').textContent=i;document.getElementById('toast').classList.remove('hidden');setTimeout(()=>document.getElementById('toast').classList.add('hidden'),3000);}
+  function toggleSidebar(){document.getElementById('sidebar').classList.toggle('hidden');}
+  function backupAllData(){const b=new Blob([JSON.stringify({trades,expenses})],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='tradevault_backup.json';a.click();showToast('สำรองข้อมูลสำเร็จ','📥');}
+  function clearAllData(){if(confirm('ล้างข้อมูลทั้งหมด?')){trades=[];expenses=[];navigateTo(currentPage);showToast('ล้างแล้ว','🗑️');}}
+
+  window.onload = function() {
+    document.getElementById('mainApp').classList.remove('hidden');
+    loadAllData();
+  };
+</script>
+</body>
+</html>
+
